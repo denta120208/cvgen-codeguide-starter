@@ -1,180 +1,147 @@
-# Frontend Guideline Document
-
-This document explains, in simple terms, how the frontend of the `codeguide-starter` project is structured, styled, and built. Anyone—technical or not—can read this and understand which tools are used, how components fit together, and what practices keep the app fast, reliable, and easy to maintain.
-
----
+# Frontend Guideline Document for CV Generator Application
 
 ## 1. Frontend Architecture
 
-**Core Frameworks and Libraries**
-- **Next.js (App Router)**: A React-based framework that provides file-based routing, server-side rendering (SSR), static site generation (SSG), and built-in API endpoints all in one project.
-- **React 18**: The library for building user interfaces using components and hooks.
-- **TypeScript**: A superset of JavaScript that adds static types, helping catch errors early and making the code easier to understand and refactor.
+Our frontend is built on **Next.js 15** using the App Router and **TypeScript**. We use:
+- **Tailwind CSS v4** for utility-first styling
+- **shadcn/ui** for accessible, pre-built UI components (Buttons, Inputs, Cards, etc.)
+- **next-themes** for light/dark mode support
+- **Better Auth** for secure user sign-in and session handling
+- **Drizzle ORM** with **PostgreSQL** for data storage (on the backend) but accessed via Server Actions and API routes
+- **Docker & Docker Compose** to spin up the frontend server and database together
 
-**How It’s Organized**
-- The `app/` folder holds all pages and layouts. Each URL path corresponds to a folder:
-  - `/app/sign-in` and `/app/sign-up` for authentication pages.
-  - `/app/dashboard` for the protected user area.
-  - API routes live under `/app/api/auth/route.ts`.
-- Each route folder contains:
-  - `page.tsx` (the UI for that page)
-  - `layout.tsx` (wrapping structure, like headers or sidebars)
-  - Styles (e.g., `theme.css` in the dashboard).
-
-**Why This Works**
-- **Scalability**: Adding new pages or features means creating new folders with their own layouts and pages. You don’t have to touch a central router file.
-- **Maintainability**: Code is separated by feature. Backend logic (API routes) lives alongside the frontend code for that feature, reducing context-switching.
-- **Performance**: Next.js pre-renders pages where possible and splits code by route, so users download only what’s needed.
+This architecture is:
+- **Scalable**: File-based routing and component folders let us add new pages or features without tangled imports. Server and client code live side-by-side, so we can gradually move logic to server actions or keep it in the browser as needed.
+- **Maintainable**: TypeScript and Drizzle’s type-safe schemas ensure we catch errors early. We keep UI code in `/components`, page logic in `/app`, and data schemas in `/db`.
+- **Performant**: Next.js handles code splitting by route, lazy-loads components, and can statically pre-render pages for faster load times.
 
 ---
 
 ## 2. Design Principles
 
-1. **Usability**: Forms give instant feedback. Buttons and links are clearly labeled.
-2. **Accessibility**: Semantic HTML, proper color contrast, and focus outlines ensure people using screen readers or keyboards can navigate easily.
-3. **Responsiveness**: Layouts adapt from mobile (320px) up to large desktop screens. CSS media queries ensure content resizes and stacks neatly.
-4. **Consistency**: Shared global layout and styling mean pages look and feel like part of the same app.
-
-**How We Apply Them**
-- Form fields use `aria-*` attributes and visible labels.
-- Error messages appear inline under inputs.
-- Navigation elements (header, sidebar) appear in every layout.
-- Breakpoints at 480px, 768px, and 1024px guide responsive adjustments.
+1. **Usability**: Every form field has a clear label, placeholder, and concise help text. We guide users through each CV section step by step.
+2. **Accessibility (A11y)**: shadcn/ui components come with proper ARIA attributes. We ensure color contrast, keyboard navigation, and screen-reader support.
+3. **Responsiveness**: Layouts adapt seamlessly from mobile to desktop. Tailwind’s responsive utilities (`sm:`, `md:`, `lg:`) help us tailor spacing and grid layouts.
+4. **Consistency**: Reusable components and a single source of truth for colors, typography, and spacing guarantee a uniform look.
+5. **Clarity**: Minimalist design with clear calls to action, immediate validation feedback, and real-time previews keep the interface straightforward.
 
 ---
 
 ## 3. Styling and Theming
 
-**Approach**
-- **Global Styles (`globals.css`)**: Resets, base typography, and common utility classes.
-- **Section Styles (`theme.css` in dashboard)**: Styles specific to the dashboard area (colors, layouts).
-- We follow a **BEM-inspired naming** for classes when writing new CSS to avoid conflicts and keep selectors clear.
-
-**Visual Style**: Modern flat design with subtle shadows for depth. Clear spacing and large touch targets on mobile.
-
-**Color Palette**
-- **Primary Blue**: #1E90FF  (buttons, highlights)
-- **Secondary Navy**: #2C3E50  (header, sidebar background)
-- **Accent Cyan**: #00CEC9  (links, hover states)
-- **Neutral Light**: #F8F9FA  (page backgrounds)
-- **Neutral Dark**: #2D3436  (text, icons)
-
-**Font**
-- **Inter** (sans-serif): Clean, modern, highly legible on screens. Fallback to system fonts like `-apple-system, BlinkMacSystemFont, sans-serif`.
+**Styling Approach**
+- We use **Tailwind CSS** for the core styling approach. It speeds up development with utility classes and purges unused CSS in production.
+- **shadcn/ui** provides a layer of ready-made components (with Tailwind under the hood) that follow our design system.
 
 **Theming**
-- To keep a consistent look, all colors and font sizes are defined in CSS variables in `globals.css`:
-  ```css
-  :root {
-    --color-primary: #1E90FF;
-    --color-secondary: #2C3E50;
-    --color-accent: #00CEC9;
-    --color-bg: #F8F9FA;
-    --color-text: #2D3436;
-    --font-family: 'Inter', sans-serif;
-  }
-  ```
-- Components consume these variables for backgrounds, borders, and text.
+- Managed by **next-themes**. Users can switch between light and dark modes, and our `ThemeProvider` ensures the entire app updates colors accordingly.
+
+**Visual Style**
+- **Modern Flat Design**: Clean lines, minimal shadows, generous white space.
+- We avoid heavy glassmorphism to keep the focus on content and readability.
+
+**Color Palette**
+- Primary: #1F2937 (Dark Slate)
+- Secondary: #3B82F6 (Medium Blue)
+- Accent: #10B981 (Teal Green)
+- Background Light: #F9FAFB
+- Background Dark: #111827
+- Text Light: #111827
+- Text Dark: #F3F4F6
+- Error/Warning: #EF4444 (Red)
+
+**Typography**
+- Font Family: **Inter**, a modern, highly legible sans-serif
+- Headings: weight 600–700
+- Body text: weight 400–500
+- Line-height: 1.5 for paragraphs, 1.25 for headings
 
 ---
 
 ## 4. Component Structure
 
-**File Layout**
-- `/app` (top-level folder)
-  - `layout.tsx`: Global wrapper (nav, footer).
-  - `page.tsx`: Landing or redirect logic.
-  - `/sign-in`, `/sign-up`, `/dashboard`, `/api/auth`
-    - Each has its own `layout.tsx` and `page.tsx`.
-- **Common Components**: Put reusable UI pieces (buttons, inputs, cards) into a `/components` folder at the project root.
+We follow a **component-based** architecture:
 
-**Reusability & Encapsulation**
-- Components are self-contained: each has its own styles (class names scoped to BEM) and behavior.
-- Shared logic (e.g., API calls) lives in `/lib` or `/hooks` so pages import only what they need.
+- `/components/ui/`: Shared UI building blocks from shadcn/ui (Button, Input, Checkbox, Card, Modal).
+- `/components/cv/`: CV-specific components (e.g., `CVSectionWrapper`, `PersonalInfoForm`, `ExperienceList`, `SkillTag`).
+- `/components/cv-templates/`: Template layouts for final PDF rendering (e.g., `ModernTemplate.tsx`, `ClassicTemplate.tsx`).
 
-**Benefits**
-- **Easier Maintenance**: Fix a bug in one button component, and it updates everywhere.
-- **Better Team Collaboration**: Developers can own specific components or pages without stepping on each other’s code.
+**Why component-based?**
+- **Reusability**: We avoid duplication by breaking UI into small, focused pieces.
+- **Testability**: Each component can be tested in isolation.
+- **Readability**: Clear folder structure helps new developers find and update code quickly.
 
 ---
 
 ## 5. State Management
 
-**Current Approach**
-- **Local State**: React `useState` and `useEffect` for form values, loading flags, and error messages.
-- **Server State**: Fetch data (e.g., dashboard JSON) directly in page components or using React Server Components.
+- **Local State**: We use React’s built-in `useState` and `useReducer` for simple form interactions and toggles.
+- **Form State**: As forms grow complex, we recommend **Zustand** or **Jotai** for client-side form data before saving.
+- **Server State**: Next.js Server Actions or React Query (optional) for fetching and mutating CV data via our API routes.
+- **Validation**: **Zod** schemas run on both client and server, giving instant form feedback and preventing invalid data from reaching the database.
 
-**Sharing State**
-- **React Context**: A simple auth context (`AuthContext`) holds the user’s session info, login/logout methods, and makes it available to any component.
-  - Located in `/context/AuthContext.tsx`.
-
-**Future Growth**
-- If complexity grows (deeply nested data, multiple user roles), consider:
-  - **Redux Toolkit** or **Zustand** for centralized state.
-  - Query libraries like **React Query** or **SWR** for caching and re-fetch logic.
+This hybrid approach ensures:
+- Fast, snappy UI updates
+- Type-safe data flow end-to-end
+- Clear separation between local UI state and persistent server data
 
 ---
 
 ## 6. Routing and Navigation
 
-**Routing Library**
-- Built into **Next.js App Router**. Each folder under `/app` becomes a route automatically.
-- Layouts (`layout.tsx`) and pages (`page.tsx`) are colocated for that route.
+- **File-based Routing** with Next.js App Router:
+  - `/app/page.tsx` – Public landing page or sign-in page
+  - `/app/dashboard/page.tsx` – Main CV editor dashboard (protected)
+  - `/app/dashboard/[section]/page.tsx` – Lazy-loaded CV section pages if needed
 
-**Protected Pages**
-- The dashboard’s `layout.tsx` checks for a valid session (via cookie or context). If missing, it issues a server-side redirect to `/sign-in`.
+- **Protected Routes**: We wrap the `/dashboard` layout with an auth check (Better Auth) to redirect unauthenticated users to the sign-in page.
 
-**Navigation Structure**
-- **Header**: Present in global layout with the app logo and conditional Sign In/Sign Out links.
-- **Sidebar**: Included in `dashboard/layout.tsx` with links to dashboard sections (expandable in future).
+- **API Routes**: All CV CRUD operations live under `/app/api/cv/`:
+  - `GET /api/cv` – fetch user’s saved CV data
+  - `POST /api/cv` – create or update CV data
+  - `DELETE /api/cv/:id` – remove an entry (experience, education)
+
+- **Navigation**: We use `next/link` for client-side transitions and a sidebar or top nav in the dashboard layout to jump between CV sections.
 
 ---
 
 ## 7. Performance Optimization
 
-1. **Code Splitting**: Next.js automatically breaks code by route. Users only load JS needed for the current page.
-2. **Lazy Loading**: For large components (charts, maps), wrap with `next/dynamic` to load them only when needed.
-3. **Image Optimization**: Use Next.js `<Image>` component to serve responsive, compressed images.
-4. **Caching**:
-   - Static assets (CSS, fonts) use long cache headers.
-   - API responses can be cached or ISR (Incremental Static Regeneration) applied.
-5. **Minification & Compression**: Next.js production builds automatically minify JS and CSS, and enable Brotli/Gzip on the CDN.
+1. **Code Splitting**: Next.js automatically splits code by route. We also dynamically import heavy components (like PDF preview) only when needed.
+2. **Image Optimization**: Use `next/image` for profile pictures or logos to serve optimized formats (WebP/AVIF).
+3. **Lazy Loading**: Form sections or template previews load on demand.
+4. **Tree Shaking & Purge CSS**: Tailwind CSS purges unused styles in production builds.
+5. **Caching**: Leverage HTTP caching headers for static assets and CDN delivery when deployed.
+6. **Server-Side Rendering (SSR) & Static Generation**: Pages that don’t change per user (like landing pages) can be statically generated. The dashboard uses SSR for personalized data.
 
-These steps ensure fast page loads and smooth interactions.
+These strategies minimize initial bundle size and speed up page loads, leading to a smoother user experience.
 
 ---
 
 ## 8. Testing and Quality Assurance
 
-**Unit Tests**
-- **Jest** + **React Testing Library** for components and utility functions.
-- Example: test that the Sign In form shows an error message when fields are empty.
+- **Unit Tests**: Jest + React Testing Library for individual components and hooks (e.g., form validation logic).
+- **Integration Tests**: Test interactions between components and API calls, ensuring forms submit data and update the UI correctly.
+- **End-to-End (E2E)**: Cypress or Playwright to simulate user flows: sign-in, fill out a CV section, save, and download PDF.
+- **Type Checking**: `tsc --noEmit` as part of the CI pipeline to catch type errors.
+- **Linting & Formatting**: ESLint with TypeScript rules, Prettier for consistent code style.
+- **Accessibility Audits**: `axe-core` integration in tests to catch color contrast or ARIA issues.
 
-**Integration Tests**
-- Combine multiple components and hooks; test API calls with **msw** (Mock Service Worker).
-
-**End-to-End (E2E) Tests**
-- **Cypress** or **Playwright** to simulate real user flows: signing up, logging in, and viewing the dashboard.
-
-**Linting & Formatting**
-- **ESLint** enforces code style and catches common bugs.
-- **Prettier** applies consistent formatting.
-- **Git Hooks** (via Husky) run linting/tests before each commit.
-
-**Continuous Integration (CI)**
-- **GitHub Actions** runs tests and lint on each pull request, preventing regressions.
+Continuous integration runs these checks on every pull request, ensuring stable and reliable frontend code.
 
 ---
 
 ## 9. Conclusion and Overall Frontend Summary
 
-The `codeguide-starter` frontend is built on modern, well-established tools—Next.js, React, and TypeScript—and follows clear principles around usability, accessibility, and maintainability. Its file-based structure, component-driven approach, and CSS-variable theming keep things organized and consistent.
+This guideline lays out a clear, modern frontend setup for our CV Generator:
 
-Key takeaways:
-- **Scalable Structure**: Add new features by creating new folders under `app/` without touching a central router.
-- **Component Reuse**: Shared UI pieces live in one place, making updates quick and error-free.
-- **Simple Styling**: Global and section-specific CSS, underpinned by CSS variables, ensures a unified look.
-- **Smooth Performance**: Next.js automatic optimizations plus best practices like lazy loading and caching.
-- **Quality Assurance**: A testing plan that covers unit, integration, and E2E scenarios, enforced by CI.
+- **Architecture**: Next.js + TypeScript + Tailwind + shadcn/ui, with a clean separation of concerns.
+- **Design**: User-focused, accessible, and responsive interfaces.
+- **Styling**: Flat, modern look with a well-defined color palette and typography.
+- **Components**: Modular and reusable blocks for fast development and easy maintenance.
+- **State & Data**: Hybrid approach with React state, optional Zustand/Jotai, Zod validation, and Server Actions.
+- **Navigation**: File-based routing with protected dashboard and RESTful API routes.
+- **Performance**: Code splitting, optimized assets, and SSR/static generation.
+- **Quality**: Robust testing, type safety, and accessibility checks.
 
-With these guidelines, any developer coming into the project can understand how the pieces fit together, how to follow existing patterns, and how to keep the app fast, reliable, and easy to grow.
+By following these guidelines, any developer—regardless of their background—can quickly understand, maintain, and extend the frontend, delivering a high-quality, user-friendly CV building experience.

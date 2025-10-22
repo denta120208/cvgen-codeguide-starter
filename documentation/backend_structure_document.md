@@ -1,179 +1,279 @@
 # Backend Structure Document
 
-This document outlines the backend architecture, hosting, and infrastructure for the **codeguide-starter** project. It uses plain language so anyone can understand how the backend is set up and how it supports the application.
-
 ## 1. Backend Architecture
 
-- **Framework and Design Pattern**
-  - We use **Next.js API Routes** to handle all server-side logic. These routes live alongside the frontend code in the same repository, making development and deployment simpler.
-  - The backend follows a **layered pattern**:
-    1. **API Layer**: Receives requests (login, registration, data fetch).  
-    2. **Service Layer**: Contains the core business logic (user validation, password hashing).  
-    3. **Data Access Layer**: Talks to the database via a simple ORM (e.g., Prisma or TypeORM).
+We’ve chosen a modern, modular architecture that keeps concerns separated and makes scaling easy.
 
-- **Scalability**
-  - Stateless API routes can scale horizontally—new instances can spin up on demand.  
-  - We can add caching or a message queue (e.g., Redis or RabbitMQ) without changing the core code.
+• **Framework & Runtime**: Next.js 15 (App Router) running on Node.js.  
+• **Language**: TypeScript for end-to-end type safety.  
+• **Design Patterns**:  
+  - **Separation of Concerns**: UI components, API logic, and database code live in separate folders.  
+  - **Layered Approach**: Presentation layer (React components), service layer (business logic & validation), data layer (Drizzle ORM).  
+• **Scalability**:  
+  - Serverless functions (on Vercel) auto-scale with demand.  
+  - Stateless API endpoints mean we can spin up more instances without sticky sessions.  
+• **Maintainability**:  
+  - Strict typing with TypeScript and Zod validation schemas.  
+  - Clear folder structure (`/app`, `/db`, `/components`, `/lib`).  
+• **Performance**:  
+  - Server-side rendering and incremental static regeneration for public assets.  
+  - Edge caching of static files and optimized API routes.
 
-- **Maintainability**
-  - Code for each feature is grouped by route (authentication, dashboard).  
-  - A service layer separates complex logic from request handling.
-
-- **Performance**
-  - Lightweight Node.js handlers keep response times low.  
-  - Future use of database connection pooling and Redis for caching repeated queries.
+---
 
 ## 2. Database Management
 
-- **Database Choice**
-  - We recommend **PostgreSQL** for structured data and reliable transactions.  
-  - In-memory caching can be added later with **Redis** for session tokens or frequently read data.
+We use a relational database for structured CV data, managed via Drizzle ORM.
 
-- **Data Storage and Access**
-  - Use an ORM like **Prisma** or **TypeORM** to map JavaScript/TypeScript objects to database tables.
-  - Connection pooling ensures efficient use of database connections under load.
-  - Migrations track schema changes over time, keeping development, staging, and production in sync.
+• **Type**: SQL (relational).  
+• **System**: PostgreSQL.  
+• **ORM**: Drizzle ORM for type-safe queries and migrations.  
+• **Connection Pooling**: Built-in pooling via the `pg` driver.  
+• **Data Structure & Practices**:  
+  - Each CV section lives in its own table, linked by foreign keys to `users`.  
+  - Migrations via Drizzle’s CLI ensure consistent schema updates.  
+  - Seed scripts populate template data and initial config.  
+  - Regular backups and point-in-time recovery (PITR) on managed cloud DB.
 
-- **Data Practices**
-  - Passwords are never stored in plain text—they are salted and hashed with **bcrypt** before saving.
-  - All outgoing data is typed and validated to prevent malformed records.
+---
 
 ## 3. Database Schema
 
-### Human-Readable Format
+### Human-Readable Overview
 
-- **Users**
-  - **id**: Unique identifier  
-  - **email**: User’s email address (unique)  
-  - **password_hash**: Securely hashed password  
-  - **created_at**: Account creation timestamp
+1. **users**  
+   - id (UUID, primary key)  
+   - email (text, unique)  
+   - password_hash (text)  
+   - created_at, updated_at (timestamps)
 
-- **Sessions**
-  - **id**: Unique session record  
-  - **user_id**: Links to a user  
-  - **token**: Random string for authentication  
-  - **expires_at**: When the token stops working  
-  - **created_at**: When the session was created
+2. **personal_details**  
+   - id (UUID)  
+   - user_id (UUID, FK → users.id)  
+   - full_name, address, phone, email  
+   - photo_url (text)
 
-- **DashboardItems** *(optional for dynamic data)*
-  - **id**: Unique record  
-  - **title**: Item title  
-  - **content**: Item details  
-  - **created_at**: When the item was added
+3. **education**  
+   - id (UUID)  
+   - user_id (UUID, FK → users.id)  
+   - institution, degree, field_of_study  
+   - start_date, end_date (date)
+
+4. **experience**  
+   - id (UUID)  
+   - user_id (UUID, FK → users.id)  
+   - company, position, location  
+   - start_date, end_date (date)  
+   - description (text)
+
+5. **skills**  
+   - id (UUID)  
+   - user_id (UUID, FK → users.id)  
+   - name (text)  
+   - proficiency (enum: beginner, intermediate, expert)
+
+6. **cv_templates**  
+   - id (UUID)  
+   - name, description  
+   - template_component (text reference)
+
+7. **cv_versions**  
+   - id (UUID)  
+   - user_id (UUID, FK → users.id)  
+   - template_id (UUID, FK → cv_templates.id)  
+   - created_at (timestamp)
 
 ### SQL Schema (PostgreSQL)
+
 ```sql
--- Users table
+-- Users
 CREATE TABLE users (
-  id SERIAL PRIMARY KEY,
-  email VARCHAR(255) UNIQUE NOT NULL,
-  password_hash VARCHAR(255) NOT NULL,
-  created_at TIMESTAMPTZ DEFAULT now()
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  email TEXT UNIQUE NOT NULL,
+  password_hash TEXT NOT NULL,
+  created_at TIMESTAMPTZ DEFAULT NOW(),
+  updated_at TIMESTAMPTZ DEFAULT NOW()
 );
 
--- Sessions table
-CREATE TABLE sessions (
-  id SERIAL PRIMARY KEY,
-  user_id INT REFERENCES users(id) ON DELETE CASCADE,
-  token VARCHAR(255) UNIQUE NOT NULL,
-  expires_at TIMESTAMPTZ NOT NULL,
-  created_at TIMESTAMPTZ DEFAULT now()
+-- Personal Details
+CREATE TABLE personal_details (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id UUID REFERENCES users(id) ON DELETE CASCADE,
+  full_name TEXT,
+  address TEXT,
+  phone TEXT,
+  email TEXT,
+  photo_url TEXT
 );
 
--- Dashboard items table
-CREATE TABLE dashboard_items (
-  id SERIAL PRIMARY KEY,
-  title TEXT NOT NULL,
-  content TEXT,
-  created_at TIMESTAMPTZ DEFAULT now()
+-- Education
+CREATE TABLE education (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id UUID REFERENCES users(id) ON DELETE CASCADE,
+  institution TEXT,
+  degree TEXT,
+  field_of_study TEXT,
+  start_date DATE,
+  end_date DATE
 );
-```  
+
+-- Experience
+CREATE TABLE experience (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id UUID REFERENCES users(id) ON DELETE CASCADE,
+  company TEXT,
+  position TEXT,
+  location TEXT,
+  start_date DATE,
+  end_date DATE,
+  description TEXT
+);
+
+-- Skills
+CREATE TABLE skills (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id UUID REFERENCES users(id) ON DELETE CASCADE,
+  name TEXT,
+  proficiency TEXT CHECK (proficiency IN ('beginner','intermediate','expert'))
+);
+
+-- CV Templates
+CREATE TABLE cv_templates (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  name TEXT,
+  description TEXT,
+  template_component TEXT
+);
+
+-- CV Versions
+CREATE TABLE cv_versions (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id UUID REFERENCES users(id) ON DELETE CASCADE,
+  template_id UUID REFERENCES cv_templates(id),
+  created_at TIMESTAMPTZ DEFAULT NOW()
+);
+``` 
+
+---
 
 ## 4. API Design and Endpoints
 
-- **Approach**: We follow a **RESTful** style, grouping related endpoints under `/api` directories.
+We use RESTful routes via Next.js API handlers and Server Actions.
 
-- **Key Endpoints**
-  - `POST /api/auth/register`  
-    • Accepts `{ email, password }`  
-    • Creates a new user and issues a session token  
-  - `POST /api/auth/login`  
-    • Accepts `{ email, password }`  
-    • Verifies credentials and returns a session token  
-  - `POST /api/auth/logout`  
-    • Invalidates the session token on the server  
-  - `GET /api/dashboard/data`  
-    • Requires a valid session  
-    • Returns user-specific data or dashboard items  
+### Authentication Endpoints
+• POST `/api/auth/signup` – Create user account  
+• POST `/api/auth/login` – Verify credentials, issue session cookie  
+• POST `/api/auth/logout` – Clear session
 
-- **Communication**
-  - Frontend sends JSON requests; backend replies with JSON and appropriate HTTP status codes.  
-  - Protected routes check for a valid session token (in cookies or Authorization header).
+### CV Data Endpoints
+• GET `/api/cv` – List all CV versions for the current user  
+• GET `/api/cv/:id` – Fetch a specific CV (all sections)  
+• POST `/api/cv` – Create a new CV version  
+• PUT `/api/cv/:id` – Update existing CV data  
+• DELETE `/api/cv/:id` – Remove a CV version
+
+### PDF & Templates
+• GET `/api/cv/:id/pdf` – Generate and return a PDF for CV version `:id`  
+• GET `/api/templates` – List available CV templates
+
+Each endpoint:  
+- Validates input with Zod schemas.  
+- Checks session via Better Auth middleware.  
+- Uses Drizzle ORM to read/write the database.
+
+---
 
 ## 5. Hosting Solutions
 
-- **Cloud Provider**:  
-  - **Vercel** (recommended) offers seamless Next.js deployments, auto-scaling, and built-in CDN.  
-  - Alternatively, **Netlify** or any Node.js-capable host will work.
+### Production
 
-- **Benefits**
-  - **Reliability**: Global servers and failover across regions.  
-  - **Scalability**: Auto-scale serverless functions based on traffic.  
-  - **Cost-Effectiveness**: Pay-per-use model means low cost for small projects.
+• **Next.js App**: Hosted on Vercel.  
+  - Zero-configuration deployments.  
+  - Built-in Edge CDN and automatic HTTPS.  
+• **PostgreSQL**: Managed service (e.g., Supabase, Aiven, or AWS RDS).  
+  - Automated backups, scaling, and high availability.  
+
+### Local Development
+
+• **Docker & Docker Compose**:  
+  - Spins up Next.js server and PostgreSQL with a single `docker-compose up`.  
+  - Mirrors production environment variables via `.env.local`.
+
+**Benefits**:  
+- **Reliability**: Vercel’s SLA and managed DB.  
+- **Scalability**: Automatic function scaling and DB read replicas.  
+- **Cost-Effectiveness**: Pay-as-you-go serverless functions and managed database plans.
+
+---
 
 ## 6. Infrastructure Components
 
-- **Load Balancer**
-  - Provided by the hosting platform—distributes API requests across function instances.
+• **Load Balancer**: Implicit with Vercel’s serverless function router.  
+• **Content Delivery Network (CDN)**: Vercel Edge Network for all static assets and prerendered pages.  
+• **Caching**:  
+  - **Edge Cache** for static and SSR pages.  
+  - **In-memory cache** (optional Redis/Upstash) for heavy queries or session data.  
+• **Queueing & Background Jobs** (optional):  
+  - Use a lightweight job queue (e.g., BullMQ) for PDF generation tasks.  
+  - Offload heavy work from request/response cycle.
 
-- **CDN (Content Delivery Network)**
-  - Vercel’s global edge network caches static assets (CSS, JS, images) for faster page loads.
+These pieces ensure fast content delivery, low latency, and smooth user experiences.
 
-- **Caching**
-  - **Redis** (optional) for session storage or caching dashboard queries to reduce database load.
-
-- **Object Storage**
-  - For file uploads or backups, integrate with AWS S3 or similar services.
-
-- **Message Queue**
-  - In future, use **RabbitMQ** or **Kafka** for background tasks (e.g., email notifications).
+---
 
 ## 7. Security Measures
 
-- **Authentication & Authorization**
-  - Passwords hashed with **bcrypt** and salted.  
-  - Session tokens stored in secure, HttpOnly cookies or Authorization headers.  
-  - Protected endpoints verify tokens before proceeding.
+• **Authentication & Authorization**:  
+  - Better Auth for session management via secure, HTTP-only cookies.  
+  - Route guards in API handlers.  
+• **Validation**:  
+  - Zod schemas on both client and server.  
+  - Prevents malformed or malicious data from reaching the database.  
+• **Encryption**:  
+  - TLS (HTTPS) in transit.  
+  - Managed DB encryption at rest.  
+• **Secrets Management**:  
+  - All keys and connection strings in environment variables.  
+  - No secrets committed to source control.  
+• **OWASP Best Practices**:  
+  - CSRF protection on forms and API requests.  
+  - XSS prevention via automatic React escaping and strict Content Security Policy (CSP).
 
-- **Data Encryption**
-  - **HTTPS/TLS** encrypts data in transit.  
-  - Database connections use SSL to encrypt data between the app and the database.
-
-- **Input Validation**
-  - Every incoming request is validated (e.g., valid email format, password length) to prevent SQL injection or other attacks.
-
-- **Web Security Best Practices**
-  - Enable **CORS** policies to limit allowed origins.  
-  - Use **CSRF tokens** or same-site cookies to prevent cross-site requests.  
-  - Set secure headers with **Helmet** or a similar middleware.
+---
 
 ## 8. Monitoring and Maintenance
 
-- **Performance Monitoring**
-  - Integrate **Sentry** or **LogRocket** for real-time crash reporting and performance tracing.  
-  - Use Vercel’s built-in analytics to track request latencies and error rates.
+• **Logging**:  
+  - Vercel function logs for request tracing.  
+  - Application logs via a logger (e.g., Winston) shipped to a central service (Datadog, Logflare).  
+• **Error Tracking**:  
+  - Sentry for frontend and backend error reporting.  
+• **Performance Monitoring**:  
+  - Vercel Analytics and real-user monitoring tools.  
+• **Health Checks & Alerts**:  
+  - Automated uptime checks.  
+  - Alerts on error rate spikes or high latency.  
+• **Maintenance**:  
+  - Regular dependency updates via Renovate or Dependabot.  
+  - Database migrations run in CI/CD.  
+  - Nightly backups and quarterly DR drills.
 
-- **Logging**
-  - Structured logs (JSON) for all API requests and errors, shipped to a log management service like **Datadog** or **Logflare**.
-
-- **Health Checks**
-  - Define a `/health` endpoint that returns a 200 status if the service is up and the database is reachable.
-
-- **Maintenance Strategies**
-  - Automated migrations run on deploy to keep the database schema up to date.  
-  - Scheduled dependency audits and security scans (e.g., `npm audit`).
-  - Regular backups of the database (daily or weekly depending on usage).
+---
 
 ## 9. Conclusion and Overall Backend Summary
 
-The backend for **codeguide-starter** is built on Next.js API Routes and Node.js, paired with PostgreSQL for data and optional Redis for caching. It follows a clear layered architecture that keeps code easy to maintain and extend. With RESTful endpoints for authentication and data, secure practices like password hashing and HTTPS, and hosting on Vercel for scalability and global performance, this setup meets the project’s goals for a fast, secure, and developer-friendly foundation. Future enhancements—such as background job queues, advanced monitoring, or richer data models—can be added without disrupting the core structure.
+This backend structure provides a solid, secure, and scalable foundation for your CV Generator application. We’ve combined:
+
+• Next.js 15 with serverless scaling.  
+• TypeScript + Zod for type-safe code and validation.  
+• PostgreSQL + Drizzle ORM for a relational, extendable data model.  
+• Vercel + managed DB for a reliable hosting stack.  
+• Best-in-class security and monitoring practices.
+
+Unique aspects:
+
+• Server Actions in Next.js App Router for simplified data fetching and form handling.  
+• React-based PDF generation with `@react-pdf/renderer`.  
+• Modular, component-driven schema that mirrors your CV sections for straightforward extension.
+
+With this setup, developers can confidently build, deploy, and maintain a professional CV generator that meets user needs now and scales seamlessly in the future.
