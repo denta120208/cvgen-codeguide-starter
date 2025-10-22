@@ -1,117 +1,124 @@
-# Project Requirements Document: codeguide-starter
-
----
+# Project Requirements Document (PRD)
 
 ## 1. Project Overview
 
-The **codeguide-starter** project is a boilerplate web application that provides a ready-made foundation for any web project requiring secure user authentication and a post-login dashboard. It sets up the common building blocks—sign-up and sign-in pages, API routes to handle registration and login, and a simple dashboard interface driven by static data. By delivering this skeleton, it accelerates development time and ensures best practices are in place from day one.
+The **CV Generator Application** is a full-stack web app designed to help users effortlessly create, edit, and download professional resumes. Built on a robust starter template (`cvgen-codeguide-starter`), it provides secure user authentication, a sleek interactive dashboard, and structured data storage. By guiding users through well-organized form sections—Personal Info, Education, Work Experience, Skills—and generating polished PDF outputs, it solves the time-consuming and error-prone process of manual CV formatting.
 
-This starter kit is being built to solve the friction developers face when setting up repeated common tasks: credential handling, session management, page routing, and theming. Key objectives include: 1) delivering a fully working authentication flow (registration & login), 2) providing a gated dashboard area upon successful login, 3) establishing a clear, maintainable project structure using Next.js and TypeScript, and 4) demonstrating a clean theming approach with global and section-specific CSS. Success is measured by having an end-to-end login journey in under 200 lines of code and zero runtime type errors.
+This project is being built to streamline resume creation for job seekers and professionals who need a fast, reliable way to craft multiple CV versions. Key objectives include:
+- Ensuring each user’s data remains private and scoped to their account.
+- Delivering a responsive, accessible UI that updates previews in real time.
+- Producing high-quality, downloadable PDFs from user data.
+- Achieving sub-second form response times and PDF generation under 5 seconds.
 
----
 
 ## 2. In-Scope vs. Out-of-Scope
 
-### In-Scope (Version 1)
-- User registration (sign-up) form with validation
-- User login (sign-in) form with validation
-- Next.js API routes under `/api/auth/route.ts` handling:
-  - Credential validation
-  - Password hashing (e.g., bcrypt)
-  - Session creation or JWT issuance
-- Protected dashboard pages under `/dashboard`:
-  - `layout.tsx` wrapping dashboard content
-  - `page.tsx` rendering static data from `data.json`
-- Global application layout in `/app/layout.tsx`
-- Basic styling via `globals.css` and `dashboard/theme.css`
-- TypeScript strict mode enabled
+### In-Scope (v1)
+- User sign-up, login, and session management via Better Auth.
+- Protected `/dashboard` area where users fill out CV details.
+- Form sections for Personal Information, Education, Work Experience, and Skills.
+- Type-safe data storage in PostgreSQL via Drizzle ORM, with tables linked to user IDs.
+- API routes (or Next.js Server Actions) to save, update, and fetch CV data.
+- Client-side and server-side validation using Zod schemas.
+- PDF generation using `@react-pdf/renderer`, with two initial template options (e.g., Modern & Classic).
+- Dark/light mode theme support via `next-themes`.
+- Docker and Docker Compose setup for easy local development.
+- Responsive layout and basic accessibility compliance (WCAG 2.1).
 
-### Out-of-Scope (Later Phases)
-- Integration with a real database (PostgreSQL, MongoDB, etc.)
-- Advanced authentication flows (password reset, email verification, MFA)
-- Role-based access control (RBAC)
-- Multi-tenant or white-label theming
-- Unit, integration, or end-to-end testing suites
-- CI/CD pipeline and production deployment scripts
+### Out-of-Scope (v1)
+- Drag-and-drop reordering of CV sections.
+- Management of multiple CV versions per user.
+- Real-time multi-user collaboration or sharing features.
+- Advanced analytics or usage tracking.
+- Mobile-only native app or React Native build.
+- Third-party payment integrations or premium templates.
 
----
 
 ## 3. User Flow
 
-A new visitor lands on the root URL and sees a welcome page with options to **Sign Up** or **Sign In**. If they choose Sign Up, they fill in their email, password, and hit “Create Account.” The form submits to `/api/auth/route.ts`, which hashes the password, creates a new user session or token, and redirects them to the dashboard. If any input is invalid, an inline error message explains the issue (e.g., “Password too short”).
+When a new user arrives, they land on the homepage with clear call-to-action buttons for “Sign Up” and “Login.” Upon clicking “Sign Up,” they provide an email and password (Better Auth handles verification). After successful authentication, the user is redirected to `/dashboard`. Here, a left-hand sidebar lists CV sections; the main pane displays the Personal Information form by default. The user fills in fields (name, contact, photo), then clicks “Next” to move to Education, Work Experience, and Skills forms. Each form validates input in real time and displays helpful error messages if required fields are missing.
 
-Once authenticated, the user is taken to the `/dashboard` route. Here they see a sidebar or header defined by `dashboard/layout.tsx`, and the main panel pulls in static data from `data.json`. They can log out (if that control is present), but otherwise their entire session is managed by server-side cookies or tokens. Returning users go directly to Sign In, submit credentials, and upon success they land back on `/dashboard`. Any unauthorized access to `/dashboard` redirects back to Sign In.
+After completing all sections, the user sees a live preview pane of their CV, updated instantly as they edit. They can switch between the Modern or Classic template using a dropdown. When satisfied, they click “Download PDF.” The system calls a server endpoint that takes their structured data, renders the PDF via `@react-pdf/renderer`, and returns a file download. The user can revisit the dashboard any time, modify entries, save updates, or re-download their CV.
 
----
 
 ## 4. Core Features
 
-- **Sign-Up Page (`/app/sign-up/page.tsx`)**: Form fields for email & password, client-side validation, POST to `/api/auth`.
-- **Sign-In Page (`/app/sign-in/page.tsx`)**: Form fields for email & password, client-side validation, POST to `/api/auth`.
-- **Authentication API (`/app/api/auth/route.ts`)**: Handles both registration and login based on HTTP method, integrates password hashing (bcrypt) and session or JWT logic.
-- **Global Layout (`/app/layout.tsx` + `globals.css`)**: Shared header, footer, and CSS resets across all pages.
-- **Dashboard Layout (`/app/dashboard/layout.tsx` + `dashboard/theme.css`)**: Sidebar or top nav for authenticated flows, section-specific styling.
-- **Dashboard Page (`/app/dashboard/page.tsx`)**: Reads `data.json`, renders it as cards or tables.
-- **Static Data Source (`/app/dashboard/data.json`)**: Example dataset to demo dynamic rendering.
-- **TypeScript Configuration**: `tsconfig.json` with strict mode and path aliases (if any).
+- **Authentication Module**: Sign-up, login, logout, password reset handled by Better Auth. Session cookies or JWT to secure all API routes.
+- **Protected Dashboard**: Next.js App Router enforces server-side protection of `/dashboard` routes.
+- **Form Components**: Reusable UI modules (Input, Textarea, Card, Button) from shadcn/ui and Tailwind CSS for each CV section.
+- **Data Models & ORM**: Drizzle ORM schemas for `users`, `personal_info`, `education`, `work_experience`, and `skills`. Each record linked by `user_id`.
+- **API Endpoints / Server Actions**:
+  - `GET /api/cv` – Fetch current user’s CV data.
+  - `POST /api/cv` – Create or update CV sections.
+  - `POST /api/cv/pdf` – Generate and return PDF.
+- **Validation Layer**: Zod schemas enforce required fields (e.g., `companyName`, `startDate`, `position`) on client & server.
+- **PDF Generation**: React-based templates rendered via `@react-pdf/renderer` and streamed back to the client.
+- **Theme Management**: Dark/light mode switching with `next-themes`.
+- **Dockerization**: `docker-compose.yml` spins up Next.js and PostgreSQL containers with environment variable support.
 
----
 
 ## 5. Tech Stack & Tools
 
-- **Framework**: Next.js (App Router) for file-based routing, SSR/SSG, and API routes.
-- **Language**: TypeScript for type safety.
-- **UI Library**: React 18 for component-based UI.
-- **Styling**: Plain CSS via `globals.css` (global reset) and `theme.css` (sectional styling). Can easily migrate to CSS Modules or Tailwind in the future.
-- **Backend**: Node.js runtime provided by Next.js API routes.
-- **Password Hashing**: bcrypt (npm package).
-- **Session/JWT**: NextAuth.js or custom JWT logic (to be decided in implementation).
-- **IDE & Dev Tools**: VS Code with ESLint, Prettier extensions. Optionally, Cursor.ai for AI-assisted coding.
+- **Frontend Framework**: Next.js 15 (App Router) with TypeScript 5.
+- **Backend & API**: Next.js Server Actions or API Routes, Node.js 20.
+- **Authentication**: Better Auth.
+- **Database**: PostgreSQL, managed with Drizzle ORM.
+- **Styling**: Tailwind CSS v4 + shadcn/ui components.
+- **PDF Library**: `@react-pdf/renderer`.
+- **Validation**: Zod for schema definitions and parsing.
+- **Theming**: `next-themes` for dark/light mode.
+- **Containerization**: Docker & Docker Compose.
+- **IDE & Plugins (optional)**: VSCode with Cursor for AI code suggestions, Windsurf for productivity.
 
----
 
 ## 6. Non-Functional Requirements
 
-- **Performance**: Initial page load under 200 ms on a standard broadband connection. API responses under 300 ms.
+- **Performance**:
+  - Page load time < 1 second on 3G slow-4G.
+  - PDF generation < 5 seconds for a typical 2-page CV.
 - **Security**:
-  - HTTPS only in production.
-  - Proper CORS, CSRF protection for API routes.
-  - Secure password storage (bcrypt with salt).
-  - No credentials or secrets checked into version control.
-- **Scalability**: Structure must support adding database integration, caching layers, and advanced auth flows without rewiring core app.
-- **Usability**: Forms should give real-time feedback on invalid input. Layout must be responsive (mobile > 320 px).
-- **Maintainability**: Code must adhere to TypeScript strict mode. Linting & formatting enforced by ESLint/Prettier.
+  - HTTPS enforced for all endpoints.
+  - Secure cookie flags (HttpOnly, Secure, SameSite).
+  - Input sanitization and strict validation to prevent injection.
+- **Compliance**:
+  - GDPR-compatible data handling (users can delete their data).
+  - Accessibility: WCAG 2.1 AA standards for forms and navigation.
+- **Scalability**:
+  - Stateless Next.js app layer behind a load balancer.
+  - Connection pooling for PostgreSQL.
+- **Usability**:
+  - Mobile-first responsive design.
+  - Inline form validation with clear error messaging.
 
----
 
 ## 7. Constraints & Assumptions
 
-- **No Database**: Dashboard uses only `data.json`; real database integration is deferred.
-- **Node Version**: Requires Node.js >= 14.
-- **Next.js Version**: Built on Next.js 13+ App Router.
-- **Authentication**: Assumes availability of bcrypt or NextAuth.js at implementation time.
-- **Hosting**: Targets serverless or Node.js-capable hosting (e.g., Vercel, Netlify).
-- **Browser Support**: Modern evergreen browsers; no IE11 support required.
+- **Constraints**:
+  - Must use Next.js 15 and Better Auth (no alternative SSO for v1).
+  - PostgreSQL version ≥ 13 required by Drizzle ORM.
+  - Server resources limited to a single EC2-small instance (memory < 2GB).
+- **Assumptions**:
+  - Users have modern browsers (Chrome, Firefox, Edge) with JS enabled.
+  - Internet connection of at least 3G speed for reasonable performance.
+  - Environment variables configured for production (e.g., database URL, auth secrets).
 
----
 
 ## 8. Known Issues & Potential Pitfalls
 
-- **Static Data Limitation**: `data.json` is only for demo. A real API or database will be needed to avoid stale data.
-  *Mitigation*: Define a clear interface for data fetching so swapping to a live endpoint is trivial.
+- **PDF Layout Drift**: Complex CSS can behave differently in PDF.  
+  *Mitigation*: Restrict styling to simple Flexbox and inline styles supported by `@react-pdf/renderer`.
 
-- **Global CSS Conflicts**: Using global styles can lead to unintended overrides.
-  *Mitigation*: Plan to migrate to CSS Modules or utility-first CSS in Phase 2.
+- **Large Data Sets**: Users adding dozens of roles or schools may slow form rendering.  
+  *Mitigation*: Implement pagination or collapsible sections in the UI.
 
-- **API Route Ambiguity**: Single `/api/auth/route.ts` handling both sign-up and sign-in could get complex.
-  *Mitigation*: Clearly branch on HTTP method (`POST /register` vs. `POST /login`) or split into separate files.
+- **API Rate Limits**: If deployed on free hosting tiers, API calls may be throttled.  
+  *Mitigation*: Batch save operations and debounce form autosave.
 
-- **Lack of Testing**: No test suite means regressions can slip in.
-  *Mitigation*: Build a minimal Jest + React Testing Library setup in an early iteration.
+- **Authentication Downtime**: Outages in Better Auth service could lock out users.  
+  *Mitigation*: Provide maintenance page and retry logic; consider backup auth solution in v2.
 
-- **Error Handling Gaps**: Client and server must handle edge cases (network failures, malformed input).
-  *Mitigation*: Define a standard error response schema and show user-friendly messages.
+- **Type Mismatches**: Schema changes in Drizzle without updating Zod can cause runtime errors.  
+  *Mitigation*: Add CI checks to ensure Drizzle types and Zod schemas stay in sync.
 
 ---
-
-This PRD should serve as the single source of truth for the AI model or any developer generating the next set of technical documents: Tech Stack Doc, Frontend Guidelines, Backend Structure, App Flow, File Structure, and IDE Rules. It contains all functional and non-functional requirements with no ambiguity, enabling seamless downstream development.
+This PRD captures all core requirements and boundaries for the initial CV Generator launch. It provides a clear blueprint for building the app, defining features, user experiences, and the technology ecosystem needed to avoid ambiguity in subsequent technical documents.

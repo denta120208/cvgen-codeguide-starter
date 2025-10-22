@@ -1,14 +1,13 @@
 flowchart TD
-  Start[Landing Page]
-  SignUpPage[Sign Up Page]
-  SignInPage[Sign In Page]
-  AuthAPI[Authentication API Endpoint]
-  DashboardPage[Dashboard Page]
-  Start -->|Select Sign Up| SignUpPage
-  Start -->|Select Sign In| SignInPage
-  SignUpPage -->|Submit Credentials| AuthAPI
-  SignInPage -->|Submit Credentials| AuthAPI
-  AuthAPI -->|Success| DashboardPage
-  AuthAPI -->|Error| SignUpPage
-  AuthAPI -->|Error| SignInPage
-  DashboardPage -->|Click Logout| Start
+    A[User opens app] --> B[Sign up or Sign in]
+    B --> C{User authenticated}
+    C -->|Yes| D[Redirect to Dashboard]
+    C -->|No| B
+    D --> E[Fill Personal Info Form]
+    D --> F[Fill Education Form]
+    D --> G[Fill Work Experience Form]
+    D --> H[Fill Skills Form]
+    D --> I[Review CV Sections]
+    I --> J[Save CV Data]
+    J --> K[Generate PDF]
+    K --> L[Download CV]
